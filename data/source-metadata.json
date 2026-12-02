@@ -1,0 +1,58 @@
+{
+  "layerName": "Nibras Saudi Seismic Watch - USGS Earthquakes",
+  "source": {
+    "name": "USGS Earthquake Catalog (FDSN Event Web Service)",
+    "queryUrl": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2025-12-01&endtime=2026-12-01&minlatitude=12&maxlatitude=32&minlongitude=34&maxlongitude=56&eventtype=earthquake&orderby=time&limit=20000",
+    "terms": "USGS products are generally in the public domain; credit the U.S. Geological Survey. See https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits.",
+    "catalogDocumentation": "https://earthquake.usgs.gov/fdsnws/event/1/",
+    "updateFrequency": "The FDSN catalog is updated as events are added/reviewed; related real-time GeoJSON feeds are updated every minute. This demo uses a static snapshot, not a live feed.",
+    "coordinateSystem": "WGS 84 lon/lat (GeoJSON RFC 7946); depth in kilometres",
+    "coverage": "Global catalog; this demo filters to the rectangle below"
+  },
+  "snapshot": {
+    "generatedAtUtc": "2026-12-01T12:50:13.000Z",
+    "preparedAtUtc": "2026-12-01T12:50:14.112Z",
+    "recordCount": 161,
+    "dateRangeUtc": {
+      "start": "2025-12-01",
+      "end": "2026-12-01"
+    },
+    "boundingBox": {
+      "minLatitude": 12,
+      "minLongitude": 34,
+      "maxLatitude": 32,
+      "maxLongitude": 56
+    },
+    "withinKsaCount": 1
+  },
+  "fields": {
+    "event_id": "Source event id, unchanged (string).",
+    "event_time": "Source origin time converted to ISO 8601 UTC.",
+    "magnitude": "Preferred reported magnitude, unchanged; null when the source omits it.",
+    "magnitude_type": "Source magnitude scale/type, unchanged; null when omitted.",
+    "depth_km": "Source depth in kilometres, unchanged; null when omitted.",
+    "place": "Source-provided location description, unchanged; null when omitted.",
+    "latitude": "Source WGS84 latitude, unchanged.",
+    "longitude": "Source WGS84 longitude, unchanged.",
+    "region_name": "DERIVED, NOT OFFICIAL: for points inside KSA, the name of the nearest of 13 administrative-centre coordinates; for points outside, 'Outside Saudi Arabia'. Not an official boundary assignment.",
+    "within_ksa": "DERIVED: 1 if the point falls inside the Natural Earth 1:10m Saudi Arabia polygon, otherwise 0. Approximate; not a legal boundary determination.",
+    "source_url": "USGS event page URL, unchanged; null when omitted."
+  },
+  "exclusions": [
+    "Only events with type=earthquake are included (quarry blasts and other event types are excluded).",
+    "Events outside the documented date range and bounding rectangle are excluded.",
+    "No records are fabricated, and no source values are altered except ISO 8601 UTC formatting of event_time."
+  ],
+  "limitations": [
+    "The layer is a point-in-time snapshot and does not update automatically.",
+    "USGS catalog completeness varies by location, magnitude, and review status; small events may be missing.",
+    "Magnitude scales differ by event; compare magnitude values with care.",
+    "Natural Earth boundary and nearest-centre grouping are approximate and not official Saudi administrative data.",
+    "This demo is not an official Saudi monitoring system or an early-warning service."
+  ],
+  "boundary": {
+    "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson",
+    "license": "Natural Earth data are public domain (https://www.naturalearthdata.com/about/terms-of-use/).",
+    "localFile": "data/ksa-boundary.geojson"
+  }
+}

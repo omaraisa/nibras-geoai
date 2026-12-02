@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+public/arcgis-assets/
+.env
+.env.local
+.env.*.local
+*.log
+logs/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+# Prepared data is intentionally committed (public USGS/Natural Earth derived values only).
+# Never commit tokens, credentials, API keys, or generated auth files.
+*token*
+*credential*
+*secret*
+!docs/**/*.md
