@@ -58,20 +58,21 @@ const intentResponseSchema = {
 };
 
 export function buildIntentSystemPrompt(layerContext?: LayerContext | null): string {
+  const fields = layerContext?.fieldMap ?? LAYER_FIELDS;
   const fieldSummary = layerContext?.fields.length
     ? layerContext.fields.map((f) => (f.alias && f.alias !== f.name ? `${f.name} (${f.alias})` : f.name)).join(", ")
-    : Object.values(LAYER_FIELDS).join(", ");
+    : Object.values(fields).flat().join(", ");
   const regionsLine = layerContext?.distinctRegions.length
-    ? `Distinct region values (${LAYER_FIELDS.region}): ${layerContext.distinctRegions.map((v) => JSON.stringify(v)).join(", ")}.`
+    ? `Distinct region values (${fields.region}): ${layerContext.distinctRegions.map((v) => JSON.stringify(v)).join(", ")}.`
     : "";
   const citiesLine = layerContext?.distinctCities.length
-    ? `Distinct city values (${LAYER_FIELDS.city}): ${layerContext.distinctCities.map((v) => JSON.stringify(v)).join(", ")}.`
+    ? `Distinct city values (${fields.city}): ${layerContext.distinctCities.map((v) => JSON.stringify(v)).join(", ")}.`
     : "";
 
   return `You are the intent interpreter for Nibras | Districts Explorer, a demo using a live ArcGIS districts layer (${layerContext?.layerName ?? "Districts"}).
 You never answer from general knowledge. Translate the user's message into constrained JSON only.
 
-Configured field mapping: district=${LAYER_FIELDS.district}, city=${LAYER_FIELDS.city}, region=${LAYER_FIELDS.region}, population=${LAYER_FIELDS.population}, areaSqKm=${LAYER_FIELDS.areaSqKm}, districtClass=${LAYER_FIELDS.districtClass}, landUseZone=${LAYER_FIELDS.landUseZone}, serviceLevel=${LAYER_FIELDS.serviceLevel}, investmentScore=${LAYER_FIELDS.investmentScore}.
+Configured field mapping: district=${fields.district}, city=${fields.city}, region=${fields.region}, population=${fields.population}, areaSqKm=${fields.areaSqKm}, districtClass=${fields.districtClass}, landUseZone=${fields.landUseZone}, serviceLevel=${fields.serviceLevel}, investmentScore=${fields.investmentScore}.
 Live layer fields: ${fieldSummary}.
 ${regionsLine}
 ${citiesLine}

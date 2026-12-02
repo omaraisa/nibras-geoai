@@ -29,6 +29,7 @@ export async function handleChat(message: string, incomingFilters: unknown): Pro
 
   try {
     const layerContext = await getLayerContext();
+    const fieldMap = layerContext?.fieldMap;
     intent = await interpretMessage(message, filters, layerContext);
     interpretation = intent.interpretation;
     actions = validateActions(intent.actions);
@@ -59,9 +60,9 @@ export async function handleChat(message: string, incomingFilters: unknown): Pro
     const topLimit = extractTopLimit(message, 10);
     const needsData = intent.dataNeed !== "none" || intent.chartKind !== null;
     if (needsData) {
-      const result = await queryDistricts(filters);
-      facts = buildFacts(result, filters, topLimit);
-      if (intent.chartKind) chart = buildChart(intent.chartKind, result, filters, topLimit);
+      const result = await queryDistricts(filters, fieldMap);
+      facts = buildFacts(result, filters, topLimit, fieldMap);
+      if (intent.chartKind) chart = buildChart(intent.chartKind, result, filters, topLimit, fieldMap);
 
       if (isTopTenQuery && result.features.length > 0) {
         const useAmenities = intent.chartKind === "amenitiesByDistrict" || /amenit/i.test(message);

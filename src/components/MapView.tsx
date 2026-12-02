@@ -7,7 +7,7 @@ import Extent from "@arcgis/core/geometry/Extent";
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import Map from "@arcgis/core/Map";
 import MapView from "@arcgis/core/views/MapView";
-import { DEFAULT_EXTENT, SUPPORTED_BASEMAPS } from "@/lib/config";
+import { DEFAULT_EXTENT, LAYER_FIELDS, resolveLayerFields, SUPPORTED_BASEMAPS, type LayerFieldMap } from "@/lib/config";
 import { buildWhereClause } from "@/lib/filters";
 import type { BasemapId, BoundingExtent, LayerFilters } from "@/lib/types";
 
@@ -68,6 +68,7 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
   const regionsRef = useRef<FeatureLayer | null>(null);
   const onStatusRef = useRef(onStatus);
   const filtersRef = useRef(filters);
+  const fieldMapRef = useRef<LayerFieldMap>(LAYER_FIELDS);
   onStatusRef.current = onStatus;
   filtersRef.current = filters;
 
@@ -104,12 +105,17 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
     onStatusRef.current("loading", "Loading map layers…");
     view.when(() => { if (!destroyed) onStatusRef.current("ready"); }, (e: unknown) => { if (!destroyed) onStatusRef.current("error", `Map failed to load: ${String(e)}`); });
     regions.when(() => { if (!destroyed) regions.popupTemplate = buildAutoPopupTemplate(regions) as any; }, () => undefined);
-    districts.when(() => { if (!destroyed) districts.popupTemplate = buildAutoPopupTemplate(districts) as any; }, (e: unknown) => { if (!destroyed) onStatusRef.current("error", `District layer failed to load: ${String(e)}`); });
+    districts.when(() => {
+      if (destroyed) return;
+      fieldMapRef.current = resolveLayerFields(districts.fields ?? [], districts.displayField);
+      districts.definitionExpression = buildWhereClause(filtersRef.current, fieldMapRef.current);
+      districts.popupTemplate = buildAutoPopupTemplate(districts) as any;
+    }, (e: unknown) => { if (!destroyed) onStatusRef.current("error", `District layer failed to load: ${String(e)}`); });
 
     return () => { destroyed = true; view.destroy(); };
   }, []);
 
-  useEffect(() => { if (districtsRef.current) districtsRef.current.definitionExpression = buildWhereClause(filters); }, [filters]);
+  useEffect(() => { if (districtsRef.current) districtsRef.current.definitionExpression = buildWhereClause(filters, fieldMapRef.current); }, [filters]);
   useEffect(() => { if (districtsRef.current) districtsRef.current.visible = districtsVisible; }, [districtsVisible]);
   useEffect(() => { if (regionsRef.current) regionsRef.current.visible = regionsVisible; }, [regionsVisible]);
   useEffect(() => {

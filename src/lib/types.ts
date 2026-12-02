@@ -1,3 +1,5 @@
+import type { LayerFieldMap } from "./config";
+
 export type BoundingExtent = {
   xmin: number;
   ymin: number;
@@ -39,6 +41,7 @@ export type DistrictAttributes = {
 export type LayerContext = {
   layerName: string;
   fields: Array<{ name: string; alias: string; type: string }>;
+  fieldMap: LayerFieldMap;
   distinctRegions: string[];
   distinctCities: string[];
 };

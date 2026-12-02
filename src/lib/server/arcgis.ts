@@ -1,6 +1,6 @@
 import "./env";
 import { buildWhereClause } from "../filters";
-import { getLayerUrl, LAYER_FIELDS } from "../config";
+import { getLayerUrl, LAYER_FIELDS, resolveLayerFields, type LayerFieldMap } from "../config";
 import type { BoundingExtent, DistrictFeature, LayerContext, LayerFilters, QueryResult } from "../types";
 
 const PORTAL_URL = (process.env.NEXT_PUBLIC_PORTAL_URL ?? "https://ENG-PC:7443/arcgis").replace(/\/$/, "");
@@ -62,8 +62,8 @@ export function layerQueryUrl(where: string): string {
   return `${getLayerUrl()}/query?${params.toString()}`;
 }
 
-export async function queryDistricts(filters: LayerFilters): Promise<QueryResult> {
-  const where = buildWhereClause(filters);
+export async function queryDistricts(filters: LayerFilters, fields: LayerFieldMap = LAYER_FIELDS): Promise<QueryResult> {
+  const where = buildWhereClause(filters, fields);
   const countJson = await arcgisFetch(`${getLayerUrl()}/query`, { where, returnCountOnly: true });
   const count = Number(countJson.count ?? 0);
 
@@ -122,17 +122,19 @@ async function distinctValues(field: string): Promise<string[]> {
 export async function getLayerContext(): Promise<LayerContext | null> {
   if (cachedContext && cachedContext.expiresAt > Date.now()) return cachedContext.value;
   try {
-    const [meta, distinctRegions, distinctCities] = await Promise.all([
-      arcgisFetch(getLayerUrl(), {}),
-      distinctValues(LAYER_FIELDS.region),
-      distinctValues(LAYER_FIELDS.city),
-    ]);
-    const fields = Array.isArray(meta?.fields)
+    const meta = await arcgisFetch(getLayerUrl(), {});
+    const fields: LayerContext["fields"] = Array.isArray(meta?.fields)
       ? meta.fields.map((f: any) => ({ name: String(f.name ?? ""), alias: String(f.alias ?? f.name ?? ""), type: String(f.type ?? "") }))
       : [];
+    const fieldMap = resolveLayerFields(fields, typeof meta?.displayField === "string" ? meta.displayField : null);
+    const [distinctRegions, distinctCities] = await Promise.all([
+      distinctValues(fieldMap.region),
+      distinctValues(fieldMap.city),
+    ]);
     const value: LayerContext = {
       layerName: String(meta?.name ?? "Districts"),
       fields,
+      fieldMap,
       distinctRegions,
       distinctCities,
     };

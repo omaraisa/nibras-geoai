@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LAYER_FIELDS } from "./config";
+import { LAYER_FIELDS, type LayerFieldMap } from "./config";
 import type { LayerFilters } from "./types";
 
 export const REGION_NAMES = [
@@ -77,20 +77,20 @@ function sqlText(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
-export function buildWhereClause(filters: LayerFilters): string {
+export function buildWhereClause(filters: LayerFilters, fields: LayerFieldMap = LAYER_FIELDS): string {
   const clauses: string[] = ["1=1"];
-  if (filters.regionName) clauses.push(`${LAYER_FIELDS.region} = ${sqlText(filters.regionName)}`);
-  if (filters.cityName) clauses.push(`${LAYER_FIELDS.city} = ${sqlText(filters.cityName)}`);
-  if (filters.districtContains) clauses.push(`UPPER(${LAYER_FIELDS.district}) LIKE ${sqlText(`%${filters.districtContains.toUpperCase()}%`)}`);
-  if (filters.districtNames?.length) clauses.push(`${LAYER_FIELDS.district} IN (${filters.districtNames.map(sqlText).join(", ")})`);
-  if (filters.minPopulation !== null) clauses.push(`${LAYER_FIELDS.population} >= ${filters.minPopulation}`);
-  if (filters.maxPopulation !== null) clauses.push(`${LAYER_FIELDS.population} <= ${filters.maxPopulation}`);
-  if (filters.minAreaSqKm !== null) clauses.push(`${LAYER_FIELDS.areaSqKm} >= ${filters.minAreaSqKm}`);
-  if (filters.maxAreaSqKm !== null) clauses.push(`${LAYER_FIELDS.areaSqKm} <= ${filters.maxAreaSqKm}`);
-  if (filters.minInvestmentScore !== null) clauses.push(`${LAYER_FIELDS.investmentScore} >= ${filters.minInvestmentScore}`);
-  if (filters.serviceLevel !== null) clauses.push(`${LAYER_FIELDS.serviceLevel} = ${filters.serviceLevel}`);
-  if (filters.districtClass !== null) clauses.push(`${LAYER_FIELDS.districtClass} = ${filters.districtClass}`);
-  if (filters.landUseZone !== null) clauses.push(`${LAYER_FIELDS.landUseZone} = ${filters.landUseZone}`);
+  if (filters.regionName) clauses.push(`${fields.region} = ${sqlText(filters.regionName)}`);
+  if (filters.cityName) clauses.push(`${fields.city} = ${sqlText(filters.cityName)}`);
+  if (filters.districtContains) clauses.push(`UPPER(${fields.district}) LIKE ${sqlText(`%${filters.districtContains.toUpperCase()}%`)}`);
+  if (filters.districtNames?.length) clauses.push(`${fields.district} IN (${filters.districtNames.map(sqlText).join(", ")})`);
+  if (filters.minPopulation !== null) clauses.push(`${fields.population} >= ${filters.minPopulation}`);
+  if (filters.maxPopulation !== null) clauses.push(`${fields.population} <= ${filters.maxPopulation}`);
+  if (filters.minAreaSqKm !== null) clauses.push(`${fields.areaSqKm} >= ${filters.minAreaSqKm}`);
+  if (filters.maxAreaSqKm !== null) clauses.push(`${fields.areaSqKm} <= ${filters.maxAreaSqKm}`);
+  if (filters.minInvestmentScore !== null) clauses.push(`${fields.investmentScore} >= ${filters.minInvestmentScore}`);
+  if (filters.serviceLevel !== null) clauses.push(`${fields.serviceLevel} = ${filters.serviceLevel}`);
+  if (filters.districtClass !== null) clauses.push(`${fields.districtClass} = ${filters.districtClass}`);
+  if (filters.landUseZone !== null) clauses.push(`${fields.landUseZone} = ${filters.landUseZone}`);
   return clauses.join(" AND ");
 }
 
