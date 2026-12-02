@@ -9,7 +9,16 @@ function topN<T>(items: T[], get: (t: T) => number, limit = 10) {
   return [...items].sort((a, b) => get(b) - get(a)).slice(0, limit);
 }
 
-export function buildFacts(result: QueryResult, filters: LayerFilters): Record<string, unknown> {
+const AMENITY_FIELDS: Array<keyof DistrictFeature["properties"]> = [
+  "n_fastfood", "n_restaura", "n_cafes", "n_schools",
+  "n_universi", "n_hotels", "n_company", "supermark",
+];
+
+function amenityTotal(f: DistrictFeature): number {
+  return AMENITY_FIELDS.reduce((sum, k) => sum + (n(f.properties[k]) ?? 0), 0);
+}
+
+export function buildFacts(result: QueryResult, filters: LayerFilters, topLimit = 10): Record<string, unknown> {
   const features = result.features;
   const populations = features.map((f) => n(f.properties.populati_1)).filter((v): v is number => v !== null);
   const areas = features.map((f) => n(f.properties.area_sqkm)).filter((v): v is number => v !== null);
@@ -26,10 +35,12 @@ export function buildFacts(result: QueryResult, filters: LayerFilters): Record<s
   }
   const topRegion = [...byRegion.entries()].sort((a, b) => b[1].count - a[1].count)[0];
 
-  const topPopDistricts = topN(features.filter((f) => n(f.properties.populati_1) !== null), (f) => n(f.properties.populati_1)!, 10)
+  const topPopDistricts = topN(features.filter((f) => n(f.properties.populati_1) !== null), (f) => n(f.properties.populati_1)!, topLimit)
     .map((f) => ({ district: f.properties.a09_name, city: f.properties.a08_name, region: f.properties.a01_name, population: f.properties.populati_1 }));
-  const topInvestment = topN(features.filter((f) => n(f.properties.investment_score) !== null), (f) => n(f.properties.investment_score)!, 10)
+  const topInvestment = topN(features.filter((f) => n(f.properties.investment_score) !== null), (f) => n(f.properties.investment_score)!, topLimit)
     .map((f) => ({ district: f.properties.a09_name, city: f.properties.a08_name, region: f.properties.a01_name, investment_score: f.properties.investment_score }));
+  const topAmenities = topN(features, amenityTotal, topLimit)
+    .map((f) => ({ district: f.properties.a09_name, city: f.properties.a08_name, region: f.properties.a01_name, amenity_count: amenityTotal(f) }));
 
   return {
     count: result.count,
@@ -43,6 +54,7 @@ export function buildFacts(result: QueryResult, filters: LayerFilters): Record<s
     regionWithMostDistricts: topRegion ? { region: topRegion[0], districts: topRegion[1].count, population: Math.round(topRegion[1].population) } : null,
     topDistrictsByPopulation: topPopDistricts,
     topDistrictsByInvestment: topInvestment,
+    topDistrictsByAmenities: topAmenities,
     where: result.where,
     sourceQueryUrl: result.sourceQueryUrl,
   };
@@ -60,7 +72,7 @@ function labelDistrict(f: DistrictFeature): string {
   return f.properties.a09_name || `District ${f.properties.OBJECTID ?? f.properties.objectid ?? "?"}`;
 }
 
-export function buildChart(kind: ChartKind, result: QueryResult, filters: LayerFilters): ChartPayload {
+export function buildChart(kind: ChartKind, result: QueryResult, filters: LayerFilters, topLimit = 10): ChartPayload {
   const features = result.features;
 
   if (kind === "districtsByRegion" || kind === "populationByRegion") {
@@ -82,13 +94,13 @@ export function buildChart(kind: ChartKind, result: QueryResult, filters: LayerF
 
   if (kind === "populationByDistrict" || kind === "investmentByDistrict") {
     const field = kind === "populationByDistrict" ? "populati_1" : "investment_score";
-    const items = topN(features.filter((f) => n(f.properties[field]) !== null), (f) => n(f.properties[field])!, 10);
+    const items = topN(features.filter((f) => n(f.properties[field]) !== null), (f) => n(f.properties[field])!, topLimit);
     return makeChart(kind,
-      kind === "populationByDistrict" ? "Top 10 districts by population" : "Top 10 districts by investment score",
+      kind === "populationByDistrict" ? `Top ${topLimit} districts by population` : `Top ${topLimit} districts by investment score`,
       items.map(labelDistrict),
       items.map((f) => Number(n(f.properties[field])!.toFixed(2))),
       kind === "populationByDistrict" ? "Population" : "Investment score",
-      result, filters, "Showing top 10 districts from the current filter.");
+      result, filters, `Showing top ${topLimit} districts from the current filter.`);
   }
 
   if (kind === "serviceLevel" || kind === "districtClass" || kind === "landUse") {
@@ -110,10 +122,10 @@ export function buildChart(kind: ChartKind, result: QueryResult, filters: LayerF
     ["n_schools", "Schools"], ["n_universi", "Universities"], ["n_hotels", "Hotels"],
     ["n_company", "Companies"], ["supermark", "Supermarkets"],
   ];
-  const items = topN(features, (f) => amenityKeys.reduce((sum, [k]) => sum + (n(f.properties[k]) ?? 0), 0), 10);
-  return makeChart(kind, "Top 10 districts by amenity count",
+  const items = topN(features, amenityTotal, topLimit);
+  return makeChart(kind, `Top ${topLimit} districts by amenity count`,
     items.map(labelDistrict),
-    items.map((f) => amenityKeys.reduce((sum, [k]) => sum + (n(f.properties[k]) ?? 0), 0)),
+    items.map((f) => amenityTotal(f)),
     "Amenity count", result, filters, "Amenities summed: fast food, restaurants, cafes, schools, universities, hotels, companies, supermarkets.");
 }
 

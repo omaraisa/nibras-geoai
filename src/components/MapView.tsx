@@ -7,7 +7,7 @@ import Extent from "@arcgis/core/geometry/Extent";
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import Map from "@arcgis/core/Map";
 import MapView from "@arcgis/core/views/MapView";
-import { DEFAULT_EXTENT, DISTRICTS_LAYER_URL, REGIONS_LAYER_URL, SUPPORTED_BASEMAPS } from "@/lib/config";
+import { DEFAULT_EXTENT, SUPPORTED_BASEMAPS } from "@/lib/config";
 import { buildWhereClause } from "@/lib/filters";
 import type { BasemapId, BoundingExtent, LayerFilters } from "@/lib/types";
 
@@ -45,8 +45,9 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
     if (!containerRef.current) return;
     let destroyed = false;
 
+    const proxyBase = `${window.location.origin}/api/arcgis/FeatureServer`;
     const regions = new FeatureLayer({
-      url: REGIONS_LAYER_URL,
+      url: `${proxyBase}/2`,
       title: "Saudi Regions",
       visible: regionsVisible,
       opacity: 0.3,
@@ -60,7 +61,7 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
     regionsRef.current = regions;
 
     const districts = new FeatureLayer({
-      url: DISTRICTS_LAYER_URL,
+      url: `${proxyBase}/1`,
       title: "Saudi Districts",
       visible: districtsVisible,
       definitionExpression: buildWhereClause(filtersRef.current),

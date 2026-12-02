@@ -7,7 +7,7 @@ const EXAMPLES = [
   "Summarize Riyadh districts, total population, and average investment score.",
   "Filter Riyadh districts with investment score above 80 and zoom to them.",
   "Show top 10 districts in Riyadh by population.",
-  "Compare top 10 Riyadh districts by amenity count.",
+  "Compare top 5 Riyadh districts by amenity count.",
 ];
 
 type Message = { role: "user" | "assistant"; text: string; error?: boolean };
