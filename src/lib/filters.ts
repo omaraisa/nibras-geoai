@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LAYER_FIELDS } from "./config";
 import type { LayerFilters } from "./types";
 
 export const REGION_NAMES = [
@@ -78,18 +79,18 @@ function sqlText(value: string): string {
 
 export function buildWhereClause(filters: LayerFilters): string {
   const clauses: string[] = ["1=1"];
-  if (filters.regionName) clauses.push(`a01_name = ${sqlText(filters.regionName)}`);
-  if (filters.cityName) clauses.push(`a08_name = ${sqlText(filters.cityName)}`);
-  if (filters.districtContains) clauses.push(`UPPER(a09_name) LIKE ${sqlText(`%${filters.districtContains.toUpperCase()}%`)}`);
-  if (filters.districtNames?.length) clauses.push(`a09_name IN (${filters.districtNames.map(sqlText).join(", ")})`);
-  if (filters.minPopulation !== null) clauses.push(`populati_1 >= ${filters.minPopulation}`);
-  if (filters.maxPopulation !== null) clauses.push(`populati_1 <= ${filters.maxPopulation}`);
-  if (filters.minAreaSqKm !== null) clauses.push(`area_sqkm >= ${filters.minAreaSqKm}`);
-  if (filters.maxAreaSqKm !== null) clauses.push(`area_sqkm <= ${filters.maxAreaSqKm}`);
-  if (filters.minInvestmentScore !== null) clauses.push(`investment_score >= ${filters.minInvestmentScore}`);
-  if (filters.serviceLevel !== null) clauses.push(`service_level = ${filters.serviceLevel}`);
-  if (filters.districtClass !== null) clauses.push(`district_class = ${filters.districtClass}`);
-  if (filters.landUseZone !== null) clauses.push(`land_use_zone = ${filters.landUseZone}`);
+  if (filters.regionName) clauses.push(`${LAYER_FIELDS.region} = ${sqlText(filters.regionName)}`);
+  if (filters.cityName) clauses.push(`${LAYER_FIELDS.city} = ${sqlText(filters.cityName)}`);
+  if (filters.districtContains) clauses.push(`UPPER(${LAYER_FIELDS.district}) LIKE ${sqlText(`%${filters.districtContains.toUpperCase()}%`)}`);
+  if (filters.districtNames?.length) clauses.push(`${LAYER_FIELDS.district} IN (${filters.districtNames.map(sqlText).join(", ")})`);
+  if (filters.minPopulation !== null) clauses.push(`${LAYER_FIELDS.population} >= ${filters.minPopulation}`);
+  if (filters.maxPopulation !== null) clauses.push(`${LAYER_FIELDS.population} <= ${filters.maxPopulation}`);
+  if (filters.minAreaSqKm !== null) clauses.push(`${LAYER_FIELDS.areaSqKm} >= ${filters.minAreaSqKm}`);
+  if (filters.maxAreaSqKm !== null) clauses.push(`${LAYER_FIELDS.areaSqKm} <= ${filters.maxAreaSqKm}`);
+  if (filters.minInvestmentScore !== null) clauses.push(`${LAYER_FIELDS.investmentScore} >= ${filters.minInvestmentScore}`);
+  if (filters.serviceLevel !== null) clauses.push(`${LAYER_FIELDS.serviceLevel} = ${filters.serviceLevel}`);
+  if (filters.districtClass !== null) clauses.push(`${LAYER_FIELDS.districtClass} = ${filters.districtClass}`);
+  if (filters.landUseZone !== null) clauses.push(`${LAYER_FIELDS.landUseZone} = ${filters.landUseZone}`);
   return clauses.join(" AND ");
 }
 

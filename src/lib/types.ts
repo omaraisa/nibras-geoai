@@ -33,6 +33,14 @@ export type DistrictAttributes = {
   clothing: number | null;
   purchasing: number | null;
   spending_c: number | null;
+  [key: string]: string | number | null | undefined;
+};
+
+export type LayerContext = {
+  layerName: string;
+  fields: Array<{ name: string; alias: string; type: string }>;
+  distinctRegions: string[];
+  distinctCities: string[];
 };
 
 export type DistrictFeature = {

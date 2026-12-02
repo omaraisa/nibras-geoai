@@ -1,7 +1,7 @@
 import "./env";
 import { buildWhereClause } from "../filters";
-import { getLayerUrl } from "../config";
-import type { BoundingExtent, DistrictFeature, LayerFilters, QueryResult } from "../types";
+import { getLayerUrl, LAYER_FIELDS } from "../config";
+import type { BoundingExtent, DistrictFeature, LayerContext, LayerFilters, QueryResult } from "../types";
 
 const PORTAL_URL = (process.env.NEXT_PUBLIC_PORTAL_URL ?? "https://ENG-PC:7443/arcgis").replace(/\/$/, "");
 let cachedToken: { value: string; expiresAt: number } | null = null;
@@ -72,7 +72,7 @@ export async function queryDistricts(filters: LayerFilters): Promise<QueryResult
   for (let offset = 0; offset < count && offset < 20000; offset += pageSize) {
     const json = await arcgisFetch(`${getLayerUrl()}/query`, {
       where,
-      outFields: "objectid,a09_name,a08_name,a07_name,a01_name,area_sqkm,populati_1,district_class,land_use_zone,service_level,investment_score,n_fastfood,n_restaura,n_hotels,n_schools,n_universi,n_company,n_leisure,n_grocery,n_cafes,n_bekeries,supermark,clothing,purchasing,spending_c",
+      outFields: "*",
       returnGeometry: "false",
       outSR: "4326",
       resultOffset: offset,
@@ -99,4 +99,46 @@ export const queryEarthquakes = queryDistricts;
 export async function checkLayer(): Promise<{ url: string; count: number }> {
   const json = await arcgisFetch(`${getLayerUrl()}/query`, { where: "1=1", returnCountOnly: true });
   return { url: getLayerUrl(), count: Number(json.count ?? 0) };
+}
+
+let cachedContext: { value: LayerContext; expiresAt: number } | null = null;
+
+async function distinctValues(field: string): Promise<string[]> {
+  try {
+    const json = await arcgisFetch(`${getLayerUrl()}/query`, {
+      where: "1=1",
+      outFields: field,
+      returnGeometry: false,
+      returnDistinctValues: true,
+    });
+    return (json.features ?? [])
+      .map((f: any) => f?.attributes?.[field])
+      .filter((v: unknown): v is string => typeof v === "string" && v.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export async function getLayerContext(): Promise<LayerContext | null> {
+  if (cachedContext && cachedContext.expiresAt > Date.now()) return cachedContext.value;
+  try {
+    const [meta, distinctRegions, distinctCities] = await Promise.all([
+      arcgisFetch(getLayerUrl(), {}),
+      distinctValues(LAYER_FIELDS.region),
+      distinctValues(LAYER_FIELDS.city),
+    ]);
+    const fields = Array.isArray(meta?.fields)
+      ? meta.fields.map((f: any) => ({ name: String(f.name ?? ""), alias: String(f.alias ?? f.name ?? ""), type: String(f.type ?? "") }))
+      : [];
+    const value: LayerContext = {
+      layerName: String(meta?.name ?? "Districts"),
+      fields,
+      distinctRegions,
+      distinctCities,
+    };
+    cachedContext = { value, expiresAt: Date.now() + 10 * 60_000 };
+    return value;
+  } catch {
+    return null;
+  }
 }

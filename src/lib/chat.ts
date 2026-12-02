@@ -4,7 +4,7 @@ import { validateActions } from "./actions";
 import { DEFAULT_FILTERS, parseFilters } from "./filters";
 import { generateAnswer, interpretMessage, type ChatIntent } from "./gemini";
 import { logAiEvent } from "./server/ai-logger";
-import { queryDistricts } from "./server/arcgis";
+import { getLayerContext, queryDistricts } from "./server/arcgis";
 import type { ChatResponse, MapAction } from "./types";
 
 const NO_DATA_REPLY = "I could not interpret that request safely. Try asking about Saudi districts, population, regions, filters, layers, basemaps, or charts.";
@@ -28,7 +28,8 @@ export async function handleChat(message: string, incomingFilters: unknown): Pro
   let intent: ChatIntent | null = null;
 
   try {
-    intent = await interpretMessage(message, filters);
+    const layerContext = await getLayerContext();
+    intent = await interpretMessage(message, filters, layerContext);
     interpretation = intent.interpretation;
     actions = validateActions(intent.actions);
 

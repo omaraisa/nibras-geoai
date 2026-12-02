@@ -27,6 +27,36 @@ type Props = {
   onStatus: (status: "loading" | "ready" | "error", message?: string) => void;
 };
 
+const SYSTEM_FIELD_RE = /^(objectid|fid|globalid|shape(__area|__length)?)$/i;
+
+function buildAutoPopupTemplate(layer: FeatureLayer) {
+  const displayFields = (layer.fields ?? []).filter(
+    (f) => f.type !== "oid" && f.type !== "geometry" && f.type !== "blob" && !SYSTEM_FIELD_RE.test(f.name),
+  );
+  const titleField =
+    displayFields.find((f) => f.name === layer.displayField) ??
+    displayFields.find((f) => f.type === "string") ??
+    displayFields[0];
+
+  return {
+    title: titleField ? `{${titleField.name}}` : layer.title || "Feature",
+    content: [
+      {
+        type: "fields",
+        fieldInfos: displayFields.map((f) => ({
+          fieldName: f.name,
+          label: f.alias || f.name,
+          ...(f.type === "double" || f.type === "single"
+            ? { format: { digitSeparator: true, places: 2 } }
+            : f.type === "integer" || f.type === "small-integer"
+              ? { format: { digitSeparator: true, places: 0 } }
+              : {}),
+        })),
+      },
+    ],
+  };
+}
+
 const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
   { filters, districtsVisible, regionsVisible, basemap, onStatus },
   ref,
@@ -48,40 +78,20 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
     const proxyBase = `${window.location.origin}/api/arcgis/FeatureServer`;
     const regions = new FeatureLayer({
       url: `${proxyBase}/2`,
-      title: "Saudi Regions",
+      title: "Regions",
       visible: regionsVisible,
       opacity: 0.3,
-      outFields: ["region_arabicname", "region_englishname", "ksa_population_pop2022", "region_area"],
-      popupTemplate: {
-        title: "{region_englishname}",
-        content: [{ type: "fields", fieldInfos: [{ fieldName: "region_arabicname", label: "Arabic name" }, { fieldName: "ksa_population_pop2022", label: "Population (2022)", format: { digitSeparator: true, places: 0 } }] }],
-      },
+      outFields: ["*"],
       renderer: { type: "simple", symbol: { type: "simple-fill", color: [30, 64, 110, 0.05], outline: { color: [30, 64, 110, 0.55], width: 1.2 } } } as any,
     });
     regionsRef.current = regions;
 
     const districts = new FeatureLayer({
       url: `${proxyBase}/1`,
-      title: "Saudi Districts",
+      title: "Districts",
       visible: districtsVisible,
       definitionExpression: buildWhereClause(filtersRef.current),
-      outFields: ["a09_name", "a08_name", "a01_name", "populati_1", "area_sqkm", "district_class", "service_level", "investment_score", "land_use_zone"],
-      popupTemplate: {
-        title: "{a09_name}",
-        content: [{
-          type: "fields",
-          fieldInfos: [
-            { fieldName: "a08_name", label: "City" },
-            { fieldName: "a01_name", label: "Region" },
-            { fieldName: "populati_1", label: "Population", format: { digitSeparator: true, places: 0 } },
-            { fieldName: "area_sqkm", label: "Area (km²)", format: { digitSeparator: true, places: 1 } },
-            { fieldName: "district_class", label: "District class" },
-            { fieldName: "service_level", label: "Service level" },
-            { fieldName: "land_use_zone", label: "Land use zone" },
-            { fieldName: "investment_score", label: "Investment score" },
-          ],
-        }],
-      },
+      outFields: ["*"],
       renderer: { type: "simple", symbol: { type: "simple-fill", color: [14, 122, 122, 0.18], outline: { color: [14, 122, 122, 0.75], width: 0.7 } } } as any,
     });
     districtsRef.current = districts;
@@ -91,9 +101,10 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
     const view = new MapView({ container: containerRef.current, map, extent: new Extent({ ...DEFAULT_EXTENT }), constraints: { minZoom: 4, maxZoom: 16 } });
     viewRef.current = view;
 
-    onStatusRef.current("loading", "Loading Saudi districts…");
+    onStatusRef.current("loading", "Loading map layers…");
     view.when(() => { if (!destroyed) onStatusRef.current("ready"); }, (e: unknown) => { if (!destroyed) onStatusRef.current("error", `Map failed to load: ${String(e)}`); });
-    districts.when(() => undefined, (e: unknown) => { if (!destroyed) onStatusRef.current("error", `District layer failed to load: ${String(e)}`); });
+    regions.when(() => { if (!destroyed) regions.popupTemplate = buildAutoPopupTemplate(regions) as any; }, () => undefined);
+    districts.when(() => { if (!destroyed) districts.popupTemplate = buildAutoPopupTemplate(districts) as any; }, (e: unknown) => { if (!destroyed) onStatusRef.current("error", `District layer failed to load: ${String(e)}`); });
 
     return () => { destroyed = true; view.destroy(); };
   }, []);
@@ -118,11 +129,15 @@ const MapViewComponent = forwardRef<MapHandle, Props>(function MapViewComponent(
       const view = viewRef.current;
       const layer = districtsRef.current;
       if (!view || !layer) return false;
+      const nameField =
+        (layer.fields ?? []).find((f) => f.name === layer.displayField)?.name ??
+        (layer.fields ?? []).find((f) => f.type === "string")?.name;
+      if (!nameField) return false;
       const safe = name.replace(/'/g, "''");
       const q = layer.createQuery();
-      q.where = `UPPER(a09_name) LIKE UPPER('%${safe}%')`;
+      q.where = `UPPER(${nameField}) LIKE UPPER('%${safe}%')`;
       q.returnGeometry = true;
-      q.outFields = ["a09_name"];
+      q.outFields = [nameField];
       q.num = 1;
       const res = await layer.queryFeatures(q);
       const feature = res.features[0];

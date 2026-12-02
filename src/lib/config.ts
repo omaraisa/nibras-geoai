@@ -27,6 +27,18 @@ export const CITIES_LAYER_URL =
   process.env.NEXT_PUBLIC_CITIES_LAYER_URL ??
   "https://eng-pc:6443/arcgis/rest/services/Hosted/SaudiArabia/FeatureServer/0";
 
+export const LAYER_FIELDS = {
+  district: process.env.NEXT_PUBLIC_FIELD_DISTRICT ?? "a09_name",
+  city: process.env.NEXT_PUBLIC_FIELD_CITY ?? "a08_name",
+  region: process.env.NEXT_PUBLIC_FIELD_REGION ?? "a01_name",
+  population: process.env.NEXT_PUBLIC_FIELD_POPULATION ?? "populati_1",
+  areaSqKm: process.env.NEXT_PUBLIC_FIELD_AREA ?? "area_sqkm",
+  districtClass: process.env.NEXT_PUBLIC_FIELD_DISTRICT_CLASS ?? "district_class",
+  landUseZone: process.env.NEXT_PUBLIC_FIELD_LAND_USE ?? "land_use_zone",
+  serviceLevel: process.env.NEXT_PUBLIC_FIELD_SERVICE_LEVEL ?? "service_level",
+  investmentScore: process.env.NEXT_PUBLIC_FIELD_INVESTMENT ?? "investment_score",
+} as const;
+
 // Backward-compatible name used by older modules.
 export function getLayerUrl(): string {
   return DISTRICTS_LAYER_URL.replace(/\/$/, "");

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { actionListSchema } from "./actions";
+import { LAYER_FIELDS } from "./config";
 import { logAiEvent } from "./server/ai-logger";
-import type { LayerFilters } from "./types";
+import type { LayerContext, LayerFilters } from "./types";
 
 const DATA_NEEDS = ["none", "count", "summary", "topDistricts", "regionSummary", "extent"] as const;
 const CHART_KINDS = ["districtsByRegion", "populationByRegion", "populationByDistrict", "investmentByDistrict", "serviceLevel", "districtClass", "landUse", "amenitiesByDistrict"] as const;
@@ -56,11 +57,25 @@ const intentResponseSchema = {
   required: ["interpretation", "actions", "dataNeed", "chartKind", "cannotAnswerReason"],
 };
 
-export const INTENT_SYSTEM_PROMPT = `You are the intent interpreter for Nibras | Riyadh Districts Explorer, a demo using a published SaudiArabia ArcGIS districts layer (أحياء) covering Riyadh.
+export function buildIntentSystemPrompt(layerContext?: LayerContext | null): string {
+  const fieldSummary = layerContext?.fields.length
+    ? layerContext.fields.map((f) => (f.alias && f.alias !== f.name ? `${f.name} (${f.alias})` : f.name)).join(", ")
+    : Object.values(LAYER_FIELDS).join(", ");
+  const regionsLine = layerContext?.distinctRegions.length
+    ? `Distinct region values (${LAYER_FIELDS.region}): ${layerContext.distinctRegions.map((v) => JSON.stringify(v)).join(", ")}.`
+    : "";
+  const citiesLine = layerContext?.distinctCities.length
+    ? `Distinct city values (${LAYER_FIELDS.city}): ${layerContext.distinctCities.map((v) => JSON.stringify(v)).join(", ")}.`
+    : "";
+
+  return `You are the intent interpreter for Nibras | Districts Explorer, a demo using a live ArcGIS districts layer (${layerContext?.layerName ?? "Districts"}).
 You never answer from general knowledge. Translate the user's message into constrained JSON only.
 
-Layer fields: a09_name (district), a08_name (city, value is "al-Riyad"), a01_name (region, value is "Mintaqat al-Riyad"), populati_1 (population), area_sqkm, district_class, land_use_zone, service_level, investment_score, and amenity counts (n_fastfood,n_restaura,n_cafes,n_schools,n_universi,n_hotels,n_company,n_grocery,n_bekeries,supermark,clothing).
-Important: The layer only contains Riyadh districts. If the user mentions Riyadh, use regionName: "Mintaqat al-Riyad" or cityName: "al-Riyad" (never "الرياض" or "Riyadh"), or omit regionName when no other filter is needed.
+Configured field mapping: district=${LAYER_FIELDS.district}, city=${LAYER_FIELDS.city}, region=${LAYER_FIELDS.region}, population=${LAYER_FIELDS.population}, areaSqKm=${LAYER_FIELDS.areaSqKm}, districtClass=${LAYER_FIELDS.districtClass}, landUseZone=${LAYER_FIELDS.landUseZone}, serviceLevel=${LAYER_FIELDS.serviceLevel}, investmentScore=${LAYER_FIELDS.investmentScore}.
+Live layer fields: ${fieldSummary}.
+${regionsLine}
+${citiesLine}
+Important: When setting regionName or cityName, always use the exact distinct values listed above (never translate or guess another spelling), or omit regionName/cityName when querying the whole layer.
 
 Actions (only these): zoomToAll, zoomToResults, zoomToDistrict(name), setFilters(filters), clearFilters, setLayerVisibility(layer districts|regions, visible), setBasemap(streets|satellite|topographic|dark-gray).
 Filter fields: regionName, cityName, districtContains, minPopulation, maxPopulation, minAreaSqKm, maxAreaSqKm, minInvestmentScore, serviceLevel, districtClass, landUseZone. Use districtContains for district name search.
@@ -70,6 +85,7 @@ Data needs: none, count, summary, topDistricts, regionSummary, extent.
 Chart kinds: districtsByRegion, populationByRegion, populationByDistrict, investmentByDistrict, serviceLevel, districtClass, landUse, amenitiesByDistrict. Set chartKind when user asks for chart/graph/plot/compare visually.
 If request is outside layer capability (real-time, private data, predictions, official government decisions), set cannotAnswerReason.
 Return only JSON matching schema.`;
+}
 
 function redact(value: string): string {
   const key = process.env.GEMINI_API_KEY;
@@ -109,10 +125,10 @@ async function callGemini(payload: Record<string, unknown>, stage: "interpret" |
   return text;
 }
 
-export async function interpretMessage(message: string, filters: LayerFilters): Promise<ChatIntent> {
+export async function interpretMessage(message: string, filters: LayerFilters, layerContext?: LayerContext | null): Promise<ChatIntent> {
   const context = `Current filters: ${JSON.stringify(filters)}\nUser message: ${message}`;
   const text = await callGemini({
-    systemInstruction: { parts: [{ text: INTENT_SYSTEM_PROMPT }] },
+    systemInstruction: { parts: [{ text: buildIntentSystemPrompt(layerContext) }] },
     contents: [{ role: "user", parts: [{ text: context }] }],
     generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: intentResponseSchema },
   }, "interpret");
